@@ -580,16 +580,20 @@ impl P {
             }
             _ => {}
         }
-        let (n_every, k) = if t == "other" { (Some(2), j + 1) } else { (num(t).filter(|n| (1..=365).contains(n)), j + 1) };
+        // "every 3 days", "every other week on tue", "every 2 months on the 1st"
+        let n_every = if t == "other" { Some(2) } else { num(t).filter(|n| (1..=365).contains(n)) };
         if let Some(n) = n_every {
-            let k2 = if t == "other" { k } else { k };
-            return match unit(self.w(k2)) {
-                Some('d') => Some((Repeat::Daily(n), k2 + 1 - i)),
+            let k = j + 1;
+            return match unit(self.w(k)) {
+                Some('d') => Some((Repeat::Daily(n), k + 1 - i)),
                 Some('w') => {
-                    let (days, extra) = self.weekly_tail(k2 + 1);
-                    Some((Repeat::Weekly { every: n, days }, k2 + 1 - i + extra))
+                    let (days, extra) = self.weekly_tail(k + 1);
+                    Some((Repeat::Weekly { every: n, days }, k + 1 - i + extra))
                 }
-                Some('M') => Some((Repeat::Monthly(0), k2 + 1 - i)),
+                Some('M') => {
+                    let (day, extra) = self.monthly_tail(k + 1);
+                    Some((repeat::every_months(n, day), k + 1 - i + extra))
+                }
                 _ => None,
             };
         }
@@ -901,8 +905,8 @@ pub fn parse(text: &str, now: NaiveDateTime) -> Parsed {
             date = Some(today);
         }
     }
-    if let (Some(Repeat::Monthly(0)), Some(d)) = (&repeat, date) {
-        repeat = Some(Repeat::Monthly(d.day()));
+    if let Some(d) = date {
+        repeat = repeat.map(|r| repeat::with_start_day(r, d));
     }
     if until.is_none() {
         if let (Some((n, u)), Some(d)) = (span, date) {
@@ -1181,9 +1185,24 @@ mod tests {
             Repeat::Weekly { every: 1, days: vec![] },
             Repeat::Weekly { every: 2, days: vec![0, 2] },
             Repeat::Monthly(15),
+            Repeat::Months { every: 2, day: 1 },
+            Repeat::Months { every: 6, day: 0 },
         ] {
             assert_eq!(parse_repeat_phrase(&repeat::describe(&r), now()), Some(r));
         }
+    }
+
+    #[test]
+    fn every_n_months_keeps_the_interval() {
+        let r = p("pay rent every 2 months on the 1st");
+        assert_eq!(r.repeat, Some(Repeat::Months { every: 2, day: 1 }));
+        assert_eq!(r.title, "Pay rent");
+        assert_eq!(r.date, Some(d(2026, 12, 1)));
+        // no day given: the start date's day
+        assert_eq!(p("dentist checkup every 6 months").repeat, Some(Repeat::Months { every: 6, day: 23 }));
+        assert_eq!(p("change the water filter every other month").repeat, Some(Repeat::Months { every: 2, day: 23 }));
+        assert_eq!(p("pay rent every 1 month on the 5th").repeat, Some(Repeat::Monthly(5)));
+        assert_eq!(parse_repeat_phrase("every 3 months on the 31st", now()), Some(Repeat::Months { every: 3, day: 31 }));
     }
 
     #[test]

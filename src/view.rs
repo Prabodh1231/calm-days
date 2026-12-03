@@ -332,6 +332,7 @@ pub fn change_lines(c: &Change, now: NaiveDateTime) -> (String, Vec<String>) {
             }
             ("Edit all future".into(), l)
         }
+        Change::EditSeries { lines, .. } => ("Change how a card repeats".into(), lines.clone()),
     }
 }
 

@@ -13,13 +13,36 @@ use chrono::{Duration, Timelike, NaiveDate, NaiveDateTime, NaiveTime};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::Mutex;
 use std::time::{Duration as StdDuration, Instant};
 
 pub const DEFAULT_MODEL: &str = "qwen3.5:0.8b";
 pub const DEFAULT_URL: &str = "http://127.0.0.1:11434";
 /// How long a sentence may wait for the model before the rules answer.
 pub const ANSWER_SECS: u64 = 4;
+/// The same while the model may still be loading (it has not answered in the last few minutes). Loading
+/// alone took 3.5 s on the test PC, so the 4 s limit sent the first sentence to the rules.
+pub const COLD_ANSWER_SECS: u64 = 12;
 const KEEP_ALIVE: &str = "5m";
+/// Ollama keeps the model loaded for KEEP_ALIVE after its last answer; a little less, to be safe.
+const WARM_FOR: StdDuration = StdDuration::from_secs(270);
+
+/// When the model last answered (a sentence or a warm-up), for choosing the time limit.
+static LAST_ANSWER: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn mark_answered() {
+    if let Ok(mut l) = LAST_ANSWER.lock() {
+        *l = Some(Instant::now());
+    }
+}
+
+/// The time limit for the next sentence: short while the model is loaded, longer when it may be loading.
+fn answer_limit(last_answer: Option<Instant>) -> u64 {
+    match last_answer {
+        Some(t) if t.elapsed() < WARM_FOR => ANSWER_SECS,
+        _ => COLD_ANSWER_SECS,
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -92,7 +115,8 @@ pub struct Ollama {
 
 impl Ollama {
     pub fn new(s: &Settings) -> Option<Ollama> {
-        Some(Ollama { model: s.model.clone(), host_port: local_host_port(&s.url)?, secs: ANSWER_SECS })
+        let last = LAST_ANSWER.lock().ok().and_then(|l| *l);
+        Some(Ollama { model: s.model.clone(), host_port: local_host_port(&s.url)?, secs: answer_limit(last) })
     }
 }
 
@@ -115,7 +139,9 @@ impl Reader for Ollama {
         if code != 200 {
             return Err(ReadErr::Model(v["error"].as_str().unwrap_or("error").chars().take(200).collect()));
         }
-        v["message"]["content"].as_str().map(str::to_string).ok_or(ReadErr::Junk)
+        let content = v["message"]["content"].as_str().map(str::to_string).ok_or(ReadErr::Junk)?;
+        mark_answered();
+        Ok(content)
     }
 }
 
@@ -172,7 +198,9 @@ pub fn warm(s: &Settings) {
             return;
         }
         let b = json!({ "model": s.model, "messages": [], "stream": false, "keep_alive": KEEP_ALIVE, "options": { "num_ctx": 2048 } }).to_string();
-        let _ = http(&hp, "POST", "/api/chat", Some(&b), Instant::now() + StdDuration::from_secs(60));
+        if let Ok((200, _)) = http(&hp, "POST", "/api/chat", Some(&b), Instant::now() + StdDuration::from_secs(60)) {
+            mark_answered(); // loaded: the next sentence can use the short limit
+        }
     }
 }
 
@@ -617,6 +645,15 @@ mod tests {
         let free = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
         let o = Ollama { model: "m".into(), host_port: free, secs: 1 };
         assert_eq!(o.ask("s", "u", &json!({})), Err(ReadErr::Down));
+    }
+
+    #[test]
+    fn a_cold_model_gets_longer_than_a_warm_one() {
+        assert_eq!(answer_limit(None), COLD_ANSWER_SECS);
+        assert_eq!(answer_limit(Some(Instant::now())), ANSWER_SECS);
+        if let Some(long_ago) = Instant::now().checked_sub(StdDuration::from_secs(600)) {
+            assert_eq!(answer_limit(Some(long_ago)), COLD_ANSWER_SECS, "unloaded after KEEP_ALIVE");
+        }
     }
 
     #[test]

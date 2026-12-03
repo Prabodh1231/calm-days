@@ -19,13 +19,13 @@ The AI never changes cards by itself. Big changes (moving 3 or more cards, archi
 - Rust with Axum for the server, SQLite for storage, plain HTML and CSS from the server, and a small JavaScript file for drag and drop.
 - The model answers in a fixed JSON schema through Ollama.
 - Rust checks every field the model returns. A bad date, repeat or reminder is dropped, and the rule reader's value is used instead.
-- 103 automated tests, none of which need the model.
+- 112 automated tests, none of which need the model.
 - The app only talks to 127.0.0.1, so nothing leaves the PC.
 
 ## Challenges
 
 - A 0.8B model is weak on dates. In our tests the rules were better on dates, times and repeats, so we let the rules win there and use the model for titles, labels, priority and length.
-- The first answer after the model is idle is slow. We cap the wait at about 4 seconds and fall back to the rules.
+- The first answer after the model is idle is slow while it loads. We wait up to 12 seconds then and about 4 seconds once it is loaded, and fall back to the rules after that.
 - Making an AI feature feel safe. The answer is a preview with chips, and nothing is saved without a click.
 - Small laptops have little memory. We kept the build light and the model small.
 

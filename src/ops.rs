@@ -48,8 +48,28 @@ pub fn remind_at_for(at: Option<NaiveDateTime>, has_time: bool, reminder_min: Op
     Some(to_utc(t))
 }
 
+/// Write an undo entry. Called after the change, so it also keeps a copy of how things look now.
 fn undo_push(db: &Db, desc: &str, u: &Undo, now: NaiveDateTime) -> Res<i64> {
-    db.add_undo(desc, u, to_utc(now)).map_err(e)
+    let mut u = u.clone();
+    u.after = u.restore.iter().filter_map(|b| db.get(b.id).ok().flatten()).collect();
+    u.after_lists = u.restore_lists.iter().filter_map(|b| db.get_list(b.id).ok().flatten()).collect();
+    db.add_undo(desc, &u, to_utc(now)).map_err(e)
+}
+
+/// Three-way merge for undo: every field that still has the value the change gave it goes back to its
+/// value before the change; a field someone changed since keeps its newer value.
+fn merge_back<T: serde::Serialize + serde::de::DeserializeOwned + Clone>(before: &T, after: &T, current: &T) -> T {
+    let (Ok(serde_json::Value::Object(b)), Ok(serde_json::Value::Object(a)), Ok(serde_json::Value::Object(mut c))) =
+        (serde_json::to_value(before), serde_json::to_value(after), serde_json::to_value(current))
+    else {
+        return before.clone();
+    };
+    for (k, old) in b {
+        if a.get(&k) == c.get(&k) {
+            c.insert(k, old);
+        }
+    }
+    serde_json::from_value(serde_json::Value::Object(c)).unwrap_or_else(|_| before.clone())
 }
 
 /// Write one line in a card's activity log. A failed log never fails the change itself.
@@ -328,7 +348,7 @@ pub fn archive_card(db: &Db, id: i64, now: NaiveDateTime) -> Res<i64> {
 }
 
 /// Everything the card panel can change. The panel always sends the whole form.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CardForm {
     pub title: String,
     pub notes: String,
@@ -348,10 +368,7 @@ pub fn update_card(db: &Db, id: i64, f: &CardForm, now: NaiveDateTime) -> Res<i6
     update_card_ext(db, id, f, None, now)
 }
 
-/// Like `update_card`, plus the weekly cycle choice ("this", "next", "none"; "past" and None keep it).
-pub fn update_card_ext(db: &Db, id: i64, f: &CardForm, cycle: Option<&str>, now: NaiveDateTime) -> Res<i64> {
-    let mut it = db.get(id).map_err(e)?.ok_or("That card no longer exists.")?;
-    let before = it.clone();
+fn check_form(f: &CardForm) -> Res<()> {
     let title = f.title.trim();
     if title.is_empty() {
         return Err("Please type a title.".into());
@@ -365,6 +382,47 @@ pub fn update_card_ext(db: &Db, id: i64, f: &CardForm, cycle: Option<&str>, now:
     if f.checklist.len() > 100 || f.checklist.iter().any(|c| c.t.chars().count() > 200) {
         return Err("The checklist is too long.".into());
     }
+    Ok(())
+}
+
+/// How a panel save changes the way a repeating card repeats (its rule or end date), in plain words.
+/// Empty when the card does not repeat or the save keeps the series as it is.
+fn repeat_changes(it: &Item, f: &CardForm) -> Vec<String> {
+    let Some(old) = &it.repeat else { return Vec::new() };
+    let t = &it.title;
+    let mut out = Vec::new();
+    let new = if f.date.is_some() { f.repeat.as_ref() } else { None };
+    if new != Some(old) {
+        out.push(match new {
+            Some(r) => format!("Repeat \"{t}\" {} (was: {})", repeat::describe(r), repeat::describe(old)),
+            None => format!("Stop repeating \"{t}\" (was: {})", repeat::describe(old)),
+        });
+    }
+    if new.is_some() && f.until != it.until {
+        let end = |u: Option<NaiveDate>| u.map_or("no end date".to_string(), |d| format!("until {}", d.format("%a %-d %b %Y")));
+        out.push(format!("Repeat \"{t}\" {} (was: {})", end(f.until), end(it.until)));
+    }
+    out
+}
+
+/// A save from the card panel. Changing how a repeating card repeats changes every later copy, so it waits
+/// for Approve; every other change (title, notes, the next date and time, ...) is saved at once with Undo.
+pub fn submit_card_update(db: &Db, id: i64, f: &CardForm, cycle: Option<&str>, now: NaiveDateTime) -> Res<Outcome> {
+    let it = db.get(id).map_err(e)?.ok_or("That card no longer exists.")?;
+    check_form(f)?;
+    let lines = repeat_changes(&it, f);
+    if lines.is_empty() {
+        return Ok(Outcome::Applied(update_card_ext(db, id, f, cycle, now)?));
+    }
+    dispatch(db, Change::EditSeries { id, lines, form: f.clone(), cycle: cycle.map(str::to_string) }, now)
+}
+
+/// Like `update_card`, plus the weekly cycle choice ("this", "next", "none"; "past" and None keep it).
+pub fn update_card_ext(db: &Db, id: i64, f: &CardForm, cycle: Option<&str>, now: NaiveDateTime) -> Res<i64> {
+    let mut it = db.get(id).map_err(e)?.ok_or("That card no longer exists.")?;
+    let before = it.clone();
+    check_form(f)?;
+    let title = f.title.trim();
     let has_time = f.date.is_some() && f.time.is_some();
     let at_local = f.date.map(|d| d.and_time(f.time.unwrap_or_default()));
     it.title = title.to_string();
@@ -568,6 +626,7 @@ fn apply(db: &Db, change: &Change, now: NaiveDateTime) -> Res<i64> {
             db.put(&it).map_err(e)?;
             undo_push(db, &format!("Edited: {}", it.title), &Undo { restore: vec![before], ..Undo::default() }, now)
         }
+        Change::EditSeries { id, form, cycle, .. } => update_card_ext(db, *id, form, cycle.as_deref(), now),
     }
 }
 
@@ -590,11 +649,21 @@ pub fn undo(db: &Db, id: i64) -> Res<()> {
     if undone {
         return Err("Already undone.".into());
     }
-    for it in &u.restore {
-        db.put(it).map_err(e)?;
+    for b in &u.restore {
+        match (db.get(b.id).map_err(e)?, u.after.iter().find(|a| a.id == b.id)) {
+            (Some(cur), Some(a)) => db.put(&merge_back(b, a, &cur)).map_err(e)?,
+            // deleted after the change: stay deleted (that delete has its own undo)
+            (None, Some(_)) => {}
+            // the change itself removed it (a delete), or an entry from an older version: put it back whole
+            _ => db.put(b).map_err(e)?,
+        }
     }
-    for l in &u.restore_lists {
-        db.put_list(l).map_err(e)?;
+    for b in &u.restore_lists {
+        match (db.get_list(b.id).map_err(e)?, u.after_lists.iter().find(|a| a.id == b.id)) {
+            (Some(cur), Some(a)) => db.put_list(&merge_back(b, a, &cur)).map_err(e)?,
+            (None, Some(_)) => 0,
+            _ => db.put_list(b).map_err(e)?,
+        };
     }
     for id in &u.remove_items {
         db.delete(*id).map_err(e)?;
@@ -1052,6 +1121,90 @@ mod tests {
     }
 
     #[test]
+    fn archived_cards_and_cards_of_archived_lists_never_remind() {
+        let db = Db::memory().unwrap();
+        let a = task(&db, "Archived card", Some(23), Some(15), false);
+        let b = task(&db, "In archived list", Some(23), Some(15), false);
+        let ideas = {
+            add_list(&db, "Ideas", now()).unwrap();
+            list_id(&db, "Ideas")
+        };
+        place_cards(&db, &[(b.id, ideas, None)], now()).unwrap();
+        let u = archive_card(&db, a.id, now()).unwrap();
+        let Outcome::Proposal(p) = submit_archive_list(&db, ideas, now()).unwrap() else { panic!("a list with a card asks first") };
+        approve(&db, p, now()).unwrap();
+        let late = to_utc(dt(23, 14, 55));
+        assert_eq!(db.check_due(late).unwrap(), 0);
+        assert!(db.due_list().unwrap().is_empty());
+        // a card that had already fired and is then archived leaves the reminder bar too
+        let c = task(&db, "Fired then archived", Some(23), Some(15), false);
+        assert_eq!(db.check_due(late).unwrap(), 1);
+        archive_card(&db, c.id, now()).unwrap();
+        assert!(db.due_list().unwrap().is_empty());
+        // brought back with Undo: the reminder fires then
+        undo(&db, u).unwrap();
+        assert_eq!(db.check_due(late).unwrap(), 1);
+        assert_eq!(db.due_list().unwrap().iter().map(|i| i.id).collect::<Vec<_>>(), [a.id]);
+    }
+
+    #[test]
+    fn undoing_an_old_move_keeps_later_edits_to_other_cards_and_to_the_moved_one() {
+        let db = Db::memory().unwrap();
+        let a = create(&db, &plain("A"), false).unwrap();
+        let b = create(&db, &plain("B"), false).unwrap();
+        let doing = list_id(&db, "Doing");
+        let Outcome::Applied(u) = submit_card_moves(&db, &[(a.id, doing, None)], now()).unwrap() else { panic!("one drag is free") };
+        for (id, t) in [(b.id, "B renamed"), (a.id, "A renamed")] {
+            assert!(matches!(submit_edit(&db, id, Some(t.into()), None, now()).unwrap(), Outcome::Applied(_)));
+        }
+        undo(&db, u).unwrap();
+        assert_eq!(titles(&db, "To do"), ["A renamed", "B renamed"], "the move is undone, both renames stay");
+        assert!(titles(&db, "Doing").is_empty());
+    }
+
+    #[test]
+    fn undoing_a_calendar_move_keeps_a_later_rename_and_a_later_delete() {
+        let db = Db::memory().unwrap();
+        let a = task(&db, "Call", Some(23), Some(15), false);
+        let Outcome::Applied(u) = submit_move(&db, &[(a.id, dt(23, 17, 0))], now()).unwrap() else { panic!() };
+        submit_edit(&db, a.id, Some("Call Sam".into()), None, now()).unwrap();
+        undo(&db, u).unwrap();
+        let g = db.get(a.id).unwrap().unwrap();
+        assert_eq!((g.title.as_str(), g.at_local()), ("Call Sam", Some(dt(23, 15, 0))));
+        // a card deleted after the change is not brought back by undoing the change
+        let b = task(&db, "Gone", Some(23), Some(15), false);
+        let Outcome::Applied(u) = submit_move(&db, &[(b.id, dt(23, 17, 0))], now()).unwrap() else { panic!() };
+        let Outcome::Applied(d) = submit_delete(&db, &[b.id], now()).unwrap() else { panic!() };
+        undo(&db, u).unwrap();
+        assert!(db.get(b.id).unwrap().is_none());
+        undo(&db, d).unwrap();
+        assert_eq!(db.get(b.id).unwrap().unwrap().at_local(), Some(dt(23, 17, 0)), "the delete's own undo brings it back");
+    }
+
+    #[test]
+    fn undoing_a_list_move_keeps_a_later_rename() {
+        let db = Db::memory().unwrap();
+        add_list(&db, "Ideas", now()).unwrap();
+        let u = move_list(&db, list_id(&db, "Ideas"), 0, now()).unwrap();
+        rename_list(&db, list_id(&db, "To do"), "Today", now()).unwrap();
+        undo(&db, u).unwrap();
+        let names: Vec<String> = db.lists(false).unwrap().into_iter().map(|l| l.name).collect();
+        assert_eq!(names, ["Today", "Doing", "Done", "Ideas"]);
+    }
+
+    #[test]
+    fn undo_entries_from_older_versions_still_restore_the_whole_card() {
+        let db = Db::memory().unwrap();
+        let a = create(&db, &plain("Old"), false).unwrap();
+        let mut b = a.clone();
+        b.title = "Changed".into();
+        db.put(&b).unwrap();
+        let u = db.add_undo("Edited: Changed", &Undo { restore: vec![a.clone()], ..Undo::default() }, 0).unwrap();
+        undo(&db, u).unwrap();
+        assert_eq!(db.get(a.id).unwrap().unwrap().title, "Old");
+    }
+
+    #[test]
     fn date_only_reminder_is_nine_am_and_none_is_respected() {
         assert_eq!(remind_at_for(Some(dt(23, 0, 0)), false, None), Some(to_utc(dt(23, 9, 0))));
         assert_eq!(remind_at_for(Some(dt(23, 15, 0)), true, Some(30)), Some(to_utc(dt(23, 14, 30))));
@@ -1142,6 +1295,52 @@ mod linear_tests {
         f.time = None;
         update_card(&db, c.id, &f, now()).unwrap();
         assert_eq!(texts(&db, c.id).last().unwrap(), "Due date removed");
+    }
+
+    #[test]
+    fn changing_how_a_repeating_card_repeats_asks_first_other_edits_do_not() {
+        let db = Db::memory().unwrap();
+        let n = NewItem { title: "Water".into(), is_event: false, date: Some(now().date()), time: NaiveTime::from_hms_opt(20, 0, 0), dur_min: 10, priority: 1, reminder_min: None, repeat: Some(Repeat::Daily(1)), until: None };
+        let c = create(&db, &n, false).unwrap();
+        // title, notes and the next date are ordinary edits
+        let mut f = form(&c);
+        f.title = "Water the plants".into();
+        f.notes = "Rain water".into();
+        f.date = Some(now().date() + Duration::days(1));
+        assert!(matches!(submit_card_update(&db, c.id, &f, None, now()).unwrap(), Outcome::Applied(_)));
+        // a new rule asks first and changes nothing until Approve
+        let mut g = form(&db.get(c.id).unwrap().unwrap());
+        g.repeat = Some(Repeat::Daily(2));
+        let Outcome::Proposal(p) = submit_card_update(&db, c.id, &g, None, now()).unwrap() else { panic!("asks first") };
+        assert_eq!(db.get(c.id).unwrap().unwrap().repeat, Some(Repeat::Daily(1)));
+        let (ch, _) = db.get_proposal(p).unwrap().unwrap();
+        assert_eq!(crate::view::confirm_json(&ch, now())["lines"], serde_json::json!(["Repeat \"Water the plants\" every 2 days (was: every day)"]));
+        let u = approve(&db, p, now()).unwrap();
+        assert_eq!(db.get(c.id).unwrap().unwrap().repeat, Some(Repeat::Daily(2)));
+        undo(&db, u).unwrap();
+        assert_eq!(db.get(c.id).unwrap().unwrap().repeat, Some(Repeat::Daily(1)));
+        // stopping, removing the date and setting an end date ask too
+        let base = form(&db.get(c.id).unwrap().unwrap());
+        let mut stop = base.clone();
+        stop.repeat = None;
+        let mut undated = base.clone();
+        undated.date = None;
+        undated.time = None;
+        let mut ends = base.clone();
+        ends.until = Some(now().date() + Duration::days(10));
+        for x in [&stop, &undated, &ends] {
+            assert!(matches!(submit_card_update(&db, c.id, x, None, now()).unwrap(), Outcome::Proposal(_)));
+        }
+        // a bad form is refused before anything is asked
+        let mut bad = stop.clone();
+        bad.title = "  ".into();
+        assert!(submit_card_update(&db, c.id, &bad, None, now()).is_err());
+        // a card that does not repeat yet starts repeating without a question
+        let once = create(&db, &plain("Once"), false).unwrap();
+        let mut k = form(&once);
+        k.date = Some(now().date());
+        k.repeat = Some(Repeat::Daily(1));
+        assert!(matches!(submit_card_update(&db, once.id, &k, None, now()).unwrap(), Outcome::Applied(_)));
     }
 
     #[test]

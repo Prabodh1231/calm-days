@@ -113,9 +113,17 @@ impl Item {
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct Undo {
+    /// Cards as they were before the change.
     pub restore: Vec<Item>,
+    /// The same cards right after the change. Undo puts back only the fields that still match this copy,
+    /// so a later edit (to this card or to its neighbours) is kept. Empty in entries from older versions.
+    #[serde(default)]
+    pub after: Vec<Item>,
     #[serde(default)]
     pub restore_lists: Vec<ListRow>,
+    /// The same lists right after the change (see `after`).
+    #[serde(default)]
+    pub after_lists: Vec<ListRow>,
     #[serde(default)]
     pub remove_lists: Vec<i64>,
     pub remove_items: Vec<i64>,
@@ -141,6 +149,8 @@ pub struct Db {
 }
 
 const COLS: &str = "id,title,kind,at,has_time,dur_min,deadline,priority,reminder_min,remind_at,fired,acked,repeat,until,done,sample,list_id,pos,notes,labels,checklist,archived,cycle";
+/// SQL condition: the card is on the board (not archived, and its list is not archived).
+const ON_BOARD: &str = "archived=0 AND list_id NOT IN (SELECT id FROM lists WHERE archived=1)";
 
 fn row_item(r: &Row) -> rusqlite::Result<Item> {
     let repeat: Option<String> = r.get(12)?;
@@ -274,7 +284,7 @@ impl Db {
     /// Open items (and done ones when asked), ordered by time then id.
     pub fn list(&self, include_done: bool) -> rusqlite::Result<Vec<Item>> {
         let sql = format!(
-            "SELECT {COLS} FROM items WHERE archived=0 AND list_id NOT IN (SELECT id FROM lists WHERE archived=1) {} ORDER BY at IS NULL, at, id",
+            "SELECT {COLS} FROM items WHERE {ON_BOARD} {} ORDER BY at IS NULL, at, id",
             if include_done { "" } else { "AND done=0" }
         );
         let mut st = self.conn.prepare(&sql)?;
@@ -426,15 +436,16 @@ impl Db {
     }
 
     // ---- reminders ----
-    /// Mark reminders whose time has come. Returns how many fired.
+    /// Mark reminders whose time has come. Returns how many fired. Archived cards (and cards of an
+    /// archived list) never fire; if they come back with Undo, their reminder fires then.
     pub fn check_due(&self, now_utc: i64) -> rusqlite::Result<usize> {
         self.conn.execute(
-            "UPDATE items SET fired=1 WHERE done=0 AND fired=0 AND remind_at IS NOT NULL AND remind_at<=?",
+            &format!("UPDATE items SET fired=1 WHERE done=0 AND fired=0 AND remind_at IS NOT NULL AND remind_at<=? AND {ON_BOARD}"),
             [now_utc],
         )
     }
     pub fn due_list(&self) -> rusqlite::Result<Vec<Item>> {
-        let mut st = self.conn.prepare(&format!("SELECT {COLS} FROM items WHERE done=0 AND fired=1 AND acked=0 ORDER BY remind_at, id"))?;
+        let mut st = self.conn.prepare(&format!("SELECT {COLS} FROM items WHERE done=0 AND fired=1 AND acked=0 AND {ON_BOARD} ORDER BY remind_at, id"))?;
         let rows = st.query_map([], row_item)?.collect::<Result<Vec<_>, _>>()?;
         Ok(rows)
     }

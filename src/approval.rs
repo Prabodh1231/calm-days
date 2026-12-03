@@ -40,6 +40,9 @@ pub enum Change {
     Delete { ids: Vec<i64>, titles: Vec<String>, events: usize, tasks: usize, recurring_series: usize },
     /// Edit "all future" of a recurring series.
     EditFuture { id: i64, title: Option<String>, priority: Option<i64> },
+    /// A card panel save that changes how a repeating card repeats (its rule or its end date), so every
+    /// later copy changes. `lines` say what changes, in plain words.
+    EditSeries { id: i64, lines: Vec<String>, form: crate::ops::CardForm, cycle: Option<String> },
 }
 
 /// True when the change must be shown as a list and approved before anything is written.
@@ -57,7 +60,7 @@ pub fn needs_approval(c: &Change) -> bool {
         // Planner only proposes, even for one item.
         Change::Plan { .. } => true,
         Change::Delete { events, tasks, recurring_series, .. } => *events >= 1 || *tasks >= 2 || *recurring_series >= 1,
-        Change::EditFuture { .. } => true,
+        Change::EditFuture { .. } | Change::EditSeries { .. } => true,
     }
 }
 
@@ -122,5 +125,10 @@ mod tests {
     #[test]
     fn edit_all_future_needs_approval() {
         assert!(needs_approval(&Change::EditFuture { id: 1, title: Some("x".into()), priority: None }));
+        let form = crate::ops::CardForm {
+            title: "t".into(), notes: String::new(), priority: 1, labels: vec![], checklist: vec![], date: None, time: None,
+            reminder_min: None, repeat: None, until: None, is_event: false, dur_min: 30,
+        };
+        assert!(needs_approval(&Change::EditSeries { id: 1, lines: vec![], form, cycle: None }));
     }
 }

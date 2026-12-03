@@ -13,6 +13,27 @@ pub enum Repeat {
     Weekly { every: u32, days: Vec<u8> },
     /// day of month; 0 = "use the start date's day". Short months use their last day.
     Monthly(u32),
+    /// every N months (N is 2 or more) on a day of the month; day works as in `Monthly`.
+    /// A separate variant so rules saved by older versions still load.
+    Months { every: u32, day: u32 },
+}
+
+/// "every N months on day D": plain `Monthly` for N = 1.
+pub fn every_months(every: u32, day: u32) -> Repeat {
+    if every <= 1 {
+        Repeat::Monthly(day)
+    } else {
+        Repeat::Months { every: every.min(120), day }
+    }
+}
+
+/// Fill in "the start date's day" (day 0) of a monthly rule once the start date is known.
+pub fn with_start_day(rule: Repeat, start: NaiveDate) -> Repeat {
+    match rule {
+        Repeat::Monthly(0) => Repeat::Monthly(start.day()),
+        Repeat::Months { every, day: 0 } => Repeat::Months { every, day: start.day() },
+        r => r,
+    }
 }
 
 pub fn days_in_month(y: i32, m: u32) -> u32 {
@@ -60,19 +81,20 @@ pub fn first_on_or_after(rule: &Repeat, d: NaiveDate) -> NaiveDate {
             }
             d
         }
-        Repeat::Monthly(day) => {
+        Repeat::Monthly(day) | Repeat::Months { day, .. } => {
             let day = if *day == 0 { d.day() } else { *day };
             match month_day(d.year(), d.month(), day) {
                 Some(c) if c >= d => c,
-                _ => next_month_day(d, day).unwrap_or(d),
+                _ => next_month_day(d, 1, day).unwrap_or(d),
             }
         }
     }
 }
 
-fn next_month_day(cur: NaiveDate, day: u32) -> Option<NaiveDate> {
+/// The given day, `months` months after the month of `cur`.
+fn next_month_day(cur: NaiveDate, months: u32, day: u32) -> Option<NaiveDate> {
     let first = NaiveDate::from_ymd_opt(cur.year(), cur.month(), 1)?;
-    let nm = first.checked_add_months(Months::new(1))?;
+    let nm = first.checked_add_months(Months::new(months))?;
     month_day(nm.year(), nm.month(), day)
 }
 
@@ -108,7 +130,8 @@ pub fn next_date(rule: &Repeat, cur: NaiveDate, until: Option<NaiveDate>) -> Opt
             }
             found
         }
-        Repeat::Monthly(day) => next_month_day(cur, if *day == 0 { cur.day() } else { *day }),
+        Repeat::Monthly(day) => next_month_day(cur, 1, if *day == 0 { cur.day() } else { *day }),
+        Repeat::Months { every, day } => next_month_day(cur, (*every).clamp(1, 120), if *day == 0 { cur.day() } else { *day }),
     }?;
     match until {
         Some(u) if n > u => None,
@@ -144,6 +167,8 @@ pub fn describe(rule: &Repeat) -> String {
         }
         Repeat::Monthly(0) => "every month".into(),
         Repeat::Monthly(d) => format!("every month on the {}", ordinal(*d)),
+        Repeat::Months { every, day: 0 } => format!("every {every} months"),
+        Repeat::Months { every, day } => format!("every {every} months on the {}", ordinal(*day)),
     }
 }
 
@@ -182,6 +207,22 @@ mod tests {
         assert_eq!(next_date(&r, d(2026, 2, 28), None), Some(d(2026, 3, 31)));
         assert_eq!(next_date(&r, d(2026, 3, 31), None), Some(d(2026, 4, 30)));
         assert_eq!(next_date(&r, d(2028, 1, 31), None), Some(d(2028, 2, 29)));
+    }
+
+    #[test]
+    fn every_two_and_three_months_keep_their_interval() {
+        let r = every_months(2, 1);
+        assert_eq!(r, Repeat::Months { every: 2, day: 1 });
+        assert_eq!(first_on_or_after(&r, d(2026, 12, 3)), d(2027, 1, 1));
+        assert_eq!(next_date(&r, d(2027, 1, 1), None), Some(d(2027, 3, 1)));
+        assert_eq!(next_date(&r, d(2027, 11, 1), None), Some(d(2028, 1, 1)));
+        // the 31st every 3 months uses the month end and comes back
+        let q = Repeat::Months { every: 3, day: 31 };
+        assert_eq!(next_date(&q, d(2026, 1, 31), None), Some(d(2026, 4, 30)));
+        assert_eq!(next_date(&q, d(2026, 4, 30), None), Some(d(2026, 7, 31)));
+        assert_eq!(every_months(1, 15), Repeat::Monthly(15));
+        assert_eq!(with_start_day(Repeat::Months { every: 2, day: 0 }, d(2026, 12, 3)), Repeat::Months { every: 2, day: 3 });
+        assert_eq!(describe(&Repeat::Months { every: 2, day: 1 }), "every 2 months on the 1st");
     }
 
     #[test]

@@ -261,9 +261,8 @@ fn read_when(date: &Option<String>, time: &Option<String>, repeat: &Option<Strin
         Some(t) if t.eq_ignore_ascii_case("none") => None,
         Some(t) => Some(parser::parse_repeat_phrase(t, now).ok_or_else(|| bad("I could not read the repeat. Try: every week on mon and wed"))?),
     };
-    if let (Some(Repeat::Monthly(0)), Some(d)) = (&rep, date) {
-        use chrono::Datelike;
-        rep = Some(Repeat::Monthly(d.day()));
+    if let Some(d) = date {
+        rep = rep.map(|r| crate::repeat::with_start_day(r, d));
     }
     if rep.is_some() && date.is_none() {
         return Err(bad("A repeat needs a start date. Pick a date too."));
@@ -387,8 +386,7 @@ async fn api_card_update(State(s): State<Shared>, Path(id): Path<i64>, Json(r): 
         is_event: r.kind.as_deref() == Some("event"),
         dur_min: r.dur_min.unwrap_or(30),
     };
-    let u = ops::update_card_ext(&lock(&s), id, &f, r.cycle.as_deref(), now).map_err(bad)?;
-    Ok(outcome(Outcome::Applied(u), "Saved."))
+    Ok(outcome(ops::submit_card_update(&lock(&s), id, &f, r.cycle.as_deref(), now).map_err(bad)?, "Saved."))
 }
 async fn api_card_archive(State(s): State<Shared>, Path(id): Path<i64>) -> ApiRes {
     let u = ops::archive_card(&lock(&s), id, now_local()).map_err(bad)?;

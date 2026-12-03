@@ -395,7 +395,11 @@
       api('/api/cards/' + c.id + '/update', body).then(function (r) {
         var moved = String(ls.value) !== String(c.list_id) || parseInt(ps.value, 10) !== c.index;
         closePanel();
-        if (moved) { return moveCards([{ id: c.id, list: parseInt(ls.value, 10), index: parseInt(ps.value, 10) }]); }
+        if (moved) {
+          // a change to how a card repeats still asks first, after the move
+          return moveCards([{ id: c.id, list: parseInt(ls.value, 10), index: parseInt(ps.value, 10) }])
+            .then(function () { if (r.status === 'proposal') { return handle(r); } });
+        }
         return handle(r);
       }).catch(fail);
     });

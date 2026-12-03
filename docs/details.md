@@ -6,13 +6,13 @@ These are the long notes from the original README (reading rules, reminders, app
 
 A Trello-style board. Lists (To do, Doing, Done to start) hold cards. Drag cards between lists and reorder them, or use the Move to... button on a card (list and position, works on phones and with a keyboard). Lists can be added, renamed, moved left or right and archived from the ... menu. Each card has a title, notes, due date and time, priority, colour labels, checklist, reminder and repeat rule. "+ Add a card" reads a plain sentence and shows chips before saving. Moving a card to a Done list completes it; a repeating card then adds its next copy to To do. Also: search and filter, "What should I do now?", a calendar (drag cards onto an hour), a daily planner that only proposes, daily and weekly summaries, reminders, dark mode and a 375 px phone layout. A fresh install opens with a sample board. An old Calm Days database is migrated in place (cards keep their data; finished ones go to Done).
 
-Asks first: moving 3 or more cards at once, archiving a list that has cards, deleting events or series, and every planner proposal. One drag gets a 10-second Undo.
+Asks first: moving 3 or more cards at once, archiving a list that has cards, deleting events or series, changing how a repeating card repeats, and every planner proposal. One drag gets a 10-second Undo.
 
 ## Sentence reader: small local AI, with simple rules as the backup
 
 Calm Days reads your sentence with a small AI on your computer (Ollama). Falls back to simple rules. Nothing leaves your computer: the app talks only to 127.0.0.1 or localhost.
 
-The AI only reads the sentence and suggests title, date, time, priority, reminder, repeat and labels. You see them as chips (a dashed chip came from the AI), you can change them, and nothing is saved until you press Add. It never moves, deletes or changes cards you already have. Every field it returns is checked by Rust. A bad or missing field uses the rules' value for that field. If Ollama is off, the model is missing or it does not answer in about 4 seconds, the rules answer and the preview shows a small "rules" chip. A small "AI" chip means the model answered.
+The AI only reads the sentence and suggests title, date, time, priority, reminder, repeat and labels. You see them as chips (a dashed chip came from the AI), you can change them, and nothing is saved until you press Add. It never moves, deletes or changes cards you already have. Every field it returns is checked by Rust. A bad or missing field uses the rules' value for that field. If Ollama is off or the model is missing, or it does not answer in about 4 seconds (12 while the model is still loading), the rules answer and the preview shows a small "rules" chip. A small "AI" chip means the model answered.
 
 Install the model once (free, about 1 GB):
 
@@ -37,7 +37,7 @@ Rules:
 - "31st" in a short month means the last day of that month. "Feb 29" waits for the next leap year.
 - Priority: `urgent`, `asap`, `!!`, `high priority` mean high. `low`, `low priority` mean low. Otherwise medium.
 - Reminder: `remind me 30 minutes before`, `remind me at 4`. With no reminder given, a timed task reminds 10 minutes before. A date-only task reminds at 9:00 that day.
-- Repeat: `every day`, `every weekday`, `every Monday and Wednesday`, `every 2 weeks`, `monthly on the 15th`, `until Dec 20`, `for 5 weeks`.
+- Repeat: `every day`, `every weekday`, `every Monday and Wednesday`, `every 2 weeks`, `monthly on the 15th`, `every 2 months on the 1st`, `until Dec 20`, `for 5 weeks`.
 - A time after "the" ("about the 5 PM meeting") is not read as a time. Text in "quotes" is left alone.
 - Input is cut at 500 characters.
 
@@ -55,7 +55,7 @@ The planner only suggests. Nothing is written until you press Approve, and every
 
 - moving 3 or more items at once, moving an item more than 7 days, or moving onto a day with a fixed event;
 - deleting any event, 2 or more tasks, or a repeating series;
-- editing "all future" of a repeating series;
+- changing how a repeating card repeats (its repeat rule or end date) in the card panel; its title, notes or next date save at once;
 - any "Plan my day" or auto-reschedule, even for one item.
 
 Moving one task by hand to a free slot needs no approval and shows an Undo for 10 seconds.

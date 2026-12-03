@@ -26,8 +26,8 @@ Built in Rust for the Devpost hackathon "Build Your First AI App". Everything ru
 Safety rules:
 
 - The AI only reads one sentence. It never moves, edits or deletes your cards.
-- Big changes ask first: moving 3 or more cards, archiving a list with cards, deleting events, and every "plan my day" proposal.
-- If Ollama is off, the model is missing or it is slow (about 4 seconds), the rules answer instead. The app still works.
+- Big changes ask first: moving 3 or more cards, archiving a list with cards, deleting events, changing how a repeating card repeats, and every "plan my day" proposal.
+- If Ollama is off or the model is missing, the rules answer at once. If the model is slow (about 4 seconds, or 12 while it is still loading), the rules answer instead. The app still works.
 - The app only talks to `127.0.0.1` or `localhost`. Other addresses are refused in Settings.
 
 | Sentence reading | ![AI chips](docs/screenshots/07-ai-reads-sentence.png) |
@@ -71,7 +71,7 @@ Then open http://127.0.0.1:3000. The app opens with a sample board so you can tr
 cargo test -j 2
 ```
 
-103 tests pass. None of them need Ollama.
+112 tests pass. None of them need Ollama.
 
 ## Tech stack
 
@@ -83,7 +83,7 @@ Rust, Axum (web server), SQLite (through `rusqlite`, stored in `data/`), plain H
 - Only tested in Microsoft Edge on Windows. Other browsers should work but are untested.
 - Drag and drop does not work by touch. On phones, use the **Move to...** button.
 - Reminders pop up only while the app is open in a browser tab.
-- The first sentence after the model has been idle can be slow and may use the rules.
+- The first sentence after the model has been idle waits while it loads (about 4 seconds on the test PC).
 - AI labels can be silly (for example "People" on a dentist visit).
 - One user, no login. The app listens on this computer only.
 
