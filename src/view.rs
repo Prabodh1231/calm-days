@@ -49,12 +49,46 @@ pub fn when_label(it: &Item, now: NaiveDateTime) -> String {
     }
 }
 
+/// A small line icon (inline SVG, so the app needs no icon font from the internet). Decorative: hidden from screen readers.
+pub fn icon(name: &str) -> String {
+    let d = match name {
+        "leaf" => r#"<path d="M5 19c0-8.3 5.7-14 14-14 0 8.3-5.7 14-14 14Z"/><path d="m5 19 8-8"/>"#,
+        "board" => r#"<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="15.5" y="4" width="5" height="13" rx="1.5"/>"#,
+        "calendar" => r#"<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>"#,
+        "summary" => r#"<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>"#,
+        "search" => r#"<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>"#,
+        "sparkle" => r#"<path d="M12 3.5 13.9 9l5.6 2-5.6 2L12 18.5 10.1 13l-5.6-2 5.6-2Z"/>"#,
+        "moon" => r#"<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/>"#,
+        "chip" => r#"<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 3v3.5M14 3v3.5M10 17.5V21M14 17.5V21M3 10h3.5M3 14h3.5M17.5 10H21M17.5 14H21"/>"#,
+        "database" => r#"<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>"#,
+        "shield" => r#"<path d="M12 3.2 19 6v5.3c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/>"#,
+        "inbox" => r#"<path d="M4 13.5 6.2 5h11.6l2.2 8.5V19H4Z"/><path d="M4 13.5h4.5l1.2 2.3h4.6l1.2-2.3H20"/>"#,
+        "todo" => r#"<circle cx="12" cy="12" r="7.5"/>"#,
+        "doing" => r#"<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15Z" fill="currentColor" stroke="none"/>"#,
+        "done" => r#"<circle cx="12" cy="12" r="7.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>"#,
+        "clock" => r#"<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.2l2.8 1.8"/>"#,
+        "bell" => r#"<path d="M6.5 16.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 1.5H5Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>"#,
+        "repeat" => r#"<path d="m16.5 3.5 3 3-3 3"/><path d="M4.5 11.5v-1a4 4 0 0 1 4-4h11"/><path d="m7.5 20.5-3-3 3-3"/><path d="M19.5 12.5v1a4 4 0 0 1-4 4h-11"/>"#,
+        "notes" => r#"<path d="M5 7h14M5 12h14M5 17h9"/>"#,
+        "checklist" => r#"<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>"#,
+        "plus" => r#"<path d="M12 5v14M5 12h14"/>"#,
+        "left" => r#"<path d="m14.5 6-6 6 6 6"/>"#,
+        "right" => r#"<path d="m9.5 6 6 6-6 6"/>"#,
+        "move" => r#"<path d="M5 8.5h13.5M15 5l3.5 3.5L15 12M19 15.5H5.5M9 12l-3.5 3.5L9 19"/>"#,
+        "target" => r#"<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/>"#,
+        "pin" => r#"<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>"#,
+        "chat" => r#"<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H5A1.5 1.5 0 0 1 3.5 16V7A1.5 1.5 0 0 1 5 5.5Z"/>"#,
+        _ => "",
+    };
+    format!("<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\">{d}</svg>")
+}
+
 pub fn page(board: &str, title: &str, active: &str, body: &str) -> String {
-    let nav = [("/", "Board"), ("/calendar", "Calendar"), ("/summary", "Summary")]
+    let nav = [("/", "Board", "board"), ("/calendar", "Calendar", "calendar"), ("/summary", "Summary", "summary")]
         .iter()
-        .map(|(h, l)| {
+        .map(|(h, l, i)| {
             let cur = if *h == active { " aria-current=\"page\"" } else { "" };
-            format!("<a href=\"{h}\"{cur}>{l}</a>")
+            format!("<a href=\"{h}\"{cur}>{}<span>{l}</span></a>", icon(i))
         })
         .collect::<String>();
     let plan_cur = if active == "/plan" { " aria-current=\"page\"" } else { "" };
@@ -66,16 +100,17 @@ pub fn page(board: &str, title: &str, active: &str, body: &str) -> String {
 <script>document.documentElement.dataset.theme=new URLSearchParams(location.search).get('theme')||localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');</script>
 <link rel="stylesheet" href="/static/style.css">
 </head><body class="{bodycls}">
-<header class="top"><a class="brand" href="/" aria-label="Calm Days home">Calm Days</a>
-<input id="board-name" class="board-name" type="text" maxlength="60" value="{board}" aria-label="Board name (click to rename)">
-<nav aria-label="Main">{nav}</nav>
-<div class="tools"><button id="cmdk-btn" type="button" class="cmdk-btn" aria-label="Open the command menu (Ctrl+K)">Search or jump <kbd>Ctrl K</kbd></button>
-<button id="now-btn" type="button" class="primary">What should I do now?</button>
-<a class="btn" href="/plan"{plan_cur}>Planner</a>
-<button id="ai-btn" type="button" aria-label="AI reader settings">AI reader</button>
-<button id="theme" type="button" aria-label="Switch between light and dark mode">Dark mode</button></div></header>
+<header class="top"><div class="top-l"><a class="brand" href="/" aria-label="Calm Days home"><span class="logo">{leaf}</span><span class="brand-t">Calm Days</span></a>
+<nav aria-label="Main">{nav}</nav></div>
+<div class="tools"><button id="cmdk-btn" type="button" class="cmdk-btn" aria-label="Open the command menu (Ctrl+K)">{search}<span class="hide-md">Commands</span><kbd>Ctrl K</kbd></button>
+<button id="now-btn" type="button" class="ghost" title="What should I do now?">{target}<span class="btxt">What now?</span></button>
+<button id="ai-btn" type="button" class="ghost" title="AI reader settings">{chip}<span class="btxt">AI reader</span></button>
+<a class="btn primary plan-btn" href="/plan"{plan_cur}>{sparkle}<span>Plan my day</span></a>
+<button id="theme" type="button" class="iconbtn" aria-label="Switch between light and dark mode" title="Switch between light and dark mode">{moon}</button></div></header>
 <div id="banner" role="status" aria-live="polite"></div>
 <main>{body}</main>
+<footer class="foot"><div class="foot-l"><span>{database}SQLite &middot; saved on this PC</span><span>{shield}No internet &middot; the AI runs on this PC</span></div>
+<span class="foot-r">The AI only reads your sentence. Big changes ask first.</span></footer>
 <dialog id="move-dialog"><form method="dialog"><h2>Move to...</h2>
 <p id="move-title" class="muted"></p>
 <label for="move-when">New date and time</label>
@@ -130,7 +165,15 @@ pub fn page(board: &str, title: &str, active: &str, body: &str) -> String {
         nav = nav,
         body = body,
         plan_cur = plan_cur,
-        bodycls = match active { "/" => "board-bg", "/calendar" => "cal-page", _ => "" }
+        leaf = icon("leaf"),
+        search = icon("search"),
+        target = icon("target"),
+        chip = icon("chip"),
+        sparkle = icon("sparkle"),
+        moon = icon("moon"),
+        database = icon("database"),
+        shield = icon("shield"),
+        bodycls = match active { "/" => "pg-board", "/calendar" => "pg-cal", "/plan" => "pg-plan", _ => "pg-summary" }
     )
 }
 
@@ -174,9 +217,11 @@ pub fn card_html(it: &Item, now: NaiveDateTime) -> String {
     let labels: String = it.label_keys().iter().map(|l| format!("<span class=\"lbl {l}\" title=\"{l}\"><span class=\"sr\">{l} label</span></span>")).collect();
     let lbls = if labels.is_empty() { String::new() } else { format!("<div class=\"lbls\">{labels}</div>") };
     let dc = due_class(it, now);
-    let mut meta = format!("<span class=\"pri p{p}\">{}</span>", PRIO[it.priority.clamp(0, 2) as usize], p = it.priority.clamp(0, 2));
+    let p = it.priority.clamp(0, 2);
+    let pri = format!("<span class=\"pri p{p}\">{}</span>", PRIO[p as usize]);
+    let mut meta = String::new();
     if it.is_event() {
-        meta.push_str("<span class=\"chip fixed\">Fixed event</span>");
+        meta.push_str(&format!("<span class=\"chip fixed\">{}Fixed event</span>", icon("pin")));
     }
     if it.at.is_some() {
         let cls = match dc {
@@ -186,21 +231,21 @@ pub fn card_html(it: &Item, now: NaiveDateTime) -> String {
             _ => "",
         };
         let word = if dc == "overdue" { "Overdue: " } else { "Due " };
-        meta.push_str(&format!("<span class=\"chip due{cls}\">{}{}</span>", word, esc(&due_text(it, now))));
+        meta.push_str(&format!("<span class=\"chip due{cls}\">{}{}{}</span>", icon("clock"), word, esc(&due_text(it, now))));
     }
     if !it.checklist.is_empty() {
         let n = it.checklist.iter().filter(|c| c.d).count();
         let full = if n == it.checklist.len() { " full" } else { "" };
-        meta.push_str(&format!("<span class=\"chip chk{full}\" title=\"Checklist\">&#9745; {n}/{}</span>", it.checklist.len()));
+        meta.push_str(&format!("<span class=\"chip chk{full}\" title=\"Checklist\">{}{n}/{}</span>", icon("checklist"), it.checklist.len()));
     }
     if let Some(r) = &it.repeat {
-        meta.push_str(&format!("<span class=\"chip icon\" title=\"Repeats: {t}\" aria-label=\"Repeats: {t}\">&#8635;</span>", t = esc(&repeat::describe(r))));
+        meta.push_str(&format!("<span class=\"chip icon\" role=\"img\" title=\"Repeats: {t}\" aria-label=\"Repeats: {t}\">{}</span>", icon("repeat"), t = esc(&repeat::describe(r))));
     }
     if it.remind_at.is_some() && !it.done {
-        meta.push_str("<span class=\"chip icon\" title=\"Has a reminder\" aria-label=\"Has a reminder\">&#128276;</span>");
+        meta.push_str(&format!("<span class=\"chip icon bellchip\" role=\"img\" title=\"Has a reminder\" aria-label=\"Has a reminder\">{}</span>", icon("bell")));
     }
     if !it.notes.trim().is_empty() {
-        meta.push_str("<span class=\"chip icon\" title=\"Has notes\" aria-label=\"Has notes\">&#9776;</span>");
+        meta.push_str(&format!("<span class=\"chip icon\" role=\"img\" title=\"Has notes\" aria-label=\"Has notes\">{}</span>", icon("notes")));
     }
     let cid = short_id(it.id);
     let q = format!("{} {} {}", cid, it.title, it.notes).to_lowercase();
@@ -210,8 +255,9 @@ pub fn card_html(it: &Item, now: NaiveDateTime) -> String {
         _ => "",
     };
     format!(
-        "<article class=\"bcard{done}\" draggable=\"true\" tabindex=\"0\" role=\"button\" aria-label=\"Open card: {t}\" data-id=\"{id}\" data-labels=\"{lab}\" data-due=\"{dc}\" data-q=\"{q}\">{lbls}<div class=\"ctitle\">{t}</div><div class=\"meta\"><span class=\"cid\" title=\"Card id\">{cid}</span>{cyc}{meta}</div><button type=\"button\" class=\"cmove\" data-id=\"{id}\" data-title=\"{t}\" aria-label=\"Move {t} to another list\" title=\"Move to...\">&#8644;</button></article>",
+        "<article class=\"bcard{done}\" draggable=\"true\" tabindex=\"0\" role=\"button\" aria-label=\"Open card: {t}\" data-id=\"{id}\" data-labels=\"{lab}\" data-due=\"{dc}\" data-q=\"{q}\">{lbls}<div class=\"chead\"><div class=\"ctitle\">{t}</div>{pri}</div><div class=\"meta\"><span class=\"cid\" title=\"Card id\">{cid}</span>{cyc}{meta}</div><button type=\"button\" class=\"cmove\" data-id=\"{id}\" data-title=\"{t}\" aria-label=\"Move {t} to another list\" title=\"Move to...\">{mv}</button></article>",
         done = if it.done { " is-done" } else { "" },
+        mv = icon("move"),
         t = esc(&it.title),
         id = it.id,
         lab = esc(&it.labels),
@@ -228,13 +274,19 @@ pub fn board_page(board: &str, lists: &[ListRow], cards: &[Item], pending: usize
     for (i, l) in lists.iter().enumerate() {
         let mine: Vec<&Item> = cards.iter().filter(|c| c.list_id == l.id).collect();
         let html: String = mine.iter().map(|c| card_html(c, now)).collect();
-        let tick = if l.done_list { "<span class=\"tick\" title=\"Cards moved here count as done\" aria-label=\"Done list\">&#10003;</span>" } else { "" };
+        let lname = l.name.trim().to_lowercase();
+        let tick = if l.done_list {
+            format!("<span class=\"licon tick\" title=\"Cards moved here count as done\">{}<span class=\"sr\">Done list</span></span>", icon("done"))
+        } else {
+            let i = if lname == "inbox" { "inbox" } else if lname == "doing" || lname.contains("progress") { "doing" } else { "todo" };
+            format!("<span class=\"licon l-{i}\">{}</span>", icon(i))
+        };
         let left = if i > 0 { format!("<button type=\"button\" class=\"l-left\" data-id=\"{}\">Move list left</button>", l.id) } else { String::new() };
         let right = if i + 1 < n_lists { format!("<button type=\"button\" class=\"l-right\" data-id=\"{}\">Move list right</button>", l.id) } else { String::new() };
         let all = if n_lists > 1 { format!("<button type=\"button\" class=\"l-moveall\" data-id=\"{}\" data-name=\"{}\">Move all cards to...</button>", l.id, esc(&l.name)) } else { String::new() };
         cols.push_str(&format!(
             r##"<section class="list" data-id="{id}" aria-label="List: {n}">
-<div class="lhead"><input class="lname" type="text" maxlength="60" value="{n}" data-id="{id}" aria-label="List name"><span class="count" aria-label="{c} cards">{c}</span>{tick}
+<div class="lhead">{tick}<input class="lname" type="text" maxlength="60" value="{n}" data-id="{id}" aria-label="List name"><span class="count" aria-label="{c} cards">{c}</span>
 <details class="lmenu"><summary aria-label="Actions for list {n}">&#8943;</summary><div class="menu">{left}{right}{all}<button type="button" class="l-archive" data-id="{id}" data-name="{n}">Archive this list</button></div></details></div>
 <div class="cards" data-list="{id}">{html}</div>
 <div class="adder"><button type="button" class="add-open" data-list="{id}">+ Add a card</button>
@@ -256,12 +308,12 @@ pub fn board_page(board: &str, lists: &[ListRow], cards: &[Item], pending: usize
     cols.push_str("<section class=\"list addlist\"><button type=\"button\" id=\"addlist-open\">+ Add another list</button><form id=\"addlist-form\" hidden><input id=\"addlist-name\" type=\"text\" maxlength=\"60\" placeholder=\"List name\" aria-label=\"New list name\"><div class=\"row\"><button type=\"submit\" class=\"primary\">Add list</button><button type=\"button\" id=\"addlist-cancel\">Cancel</button></div></form></section>");
     let label_opts: String = LABEL_NAMES.iter().map(|l| format!("<option value=\"{l}\">{l}</option>")).collect();
     let proposals = if pending > 0 {
-        format!("<p class=\"notice\">{} <a href=\"/plan\">{}</a></p>", pending_text(pending), if pending == 1 { "Review it" } else { "Review them" })
+        format!("<p class=\"notice\">{}{} <a href=\"/plan\">{}</a></p>", icon("shield"), pending_text(pending), if pending == 1 { "Review it" } else { "Review them" })
     } else {
         String::new()
     };
     let welcome = if cards.is_empty() {
-        "<div class=\"welcome\"><b>This board is empty.</b> Add a card to any list, or <button type=\"button\" id=\"sample\">Load sample board</button></div>"
+        "<div class=\"welcome\"><b>This board is empty.</b> Add a card with Quick add above or in any list, or <button type=\"button\" id=\"sample\">Load sample board</button></div>"
     } else {
         ""
     };
@@ -272,20 +324,38 @@ pub fn board_page(board: &str, lists: &[ListRow], cards: &[Item], pending: usize
         format!("<div class=\"cyclebar\"><b>This week</b><span class=\"muted\">{}</span><span class=\"muted\">Next week: {next_n}</span></div>", if cards.is_empty() { "No cards yet. Open a card and set <i>Plan for</i> to <i>This week</i>." } else { "None of your cards are in this week yet. Open a card and set <i>Plan for</i> to <i>This week</i> to add it." })
     } else {
         format!(
-            "<div class=\"cyclebar\"><b>This week</b><span>{cyc_done} of {cyc_total} done</span><div class=\"bar2\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"{cyc_total}\" aria-valuenow=\"{cyc_done}\" aria-label=\"This week's cycle\"><i style=\"width:{}%\"></i></div><span class=\"muted\">Next week: {next_n}</span></div>",
+            "<div class=\"cyclebar\"><b>This week</b><span class=\"num\">{cyc_done} of {cyc_total} done</span><div class=\"bar2\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"{cyc_total}\" aria-valuenow=\"{cyc_done}\" aria-label=\"This week's cycle\"><i style=\"width:{}%\"></i></div><span class=\"muted num\">Next week: {next_n}</span></div>",
             100 * cyc_done / cyc_total
         )
     };
+    // Quick add: one sentence, read into chips, saved to the first list (the Inbox) only when you press Add card.
+    let (qa_list, qa_name) = lists.first().map_or((String::new(), "your Inbox".to_string()), |l| (l.id.to_string(), esc(&l.name)));
+    let quick = format!(
+        r##"<section class="qa-card" aria-labelledby="qa-h">
+<div class="qa-head"><h2 id="qa-h">{chat}Quick add</h2><button type="button" class="ai-open ai-chip" title="AI reader settings">{chip}<span>AI reader &middot; on this PC</span></button></div>
+<div class="add-form qa" data-list="{qa_list}">
+<div class="qa-row"><label class="qa-input">{pen}<span class="sr">Describe the card in a plain sentence</span><input class="add-text" type="text" maxlength="500" placeholder="Remind me to call John tomorrow at 5 PM" autocomplete="off"></label>
+<div class="qa-btns"><button type="button" class="add-save primary" hidden>{plus}Add card</button><button type="button" class="add-read primary">Read it</button><button type="button" class="add-cancel ghost">Clear</button></div></div>
+<div class="prev" aria-live="polite"></div>
+<p class="qa-note">Type a sentence like &#39;call John tomorrow at 5 PM&#39;. Dates like 12/11 mean 12 November. Nothing is saved until you press <b>Add card</b>. New cards go to {qa_name}.</p>
+</div></section>"##,
+        chat = icon("sparkle"),
+        chip = icon("chip"),
+        pen = icon("chat"),
+        plus = icon("plus"),
+    );
     let body = format!(
-        r##"<div class="bar"><input id="q" type="search" placeholder="Search cards" aria-label="Search cards">
+        r##"<div class="pagehead"><div class="ph-title"><input id="board-name" class="board-name" type="text" maxlength="60" value="{bn}" aria-label="Board name (click to rename)"></div>{cycle_bar}</div>
+{quick}{proposals}{welcome}
+<div class="bar"><label class="searchbox">{search}<input id="q" type="search" placeholder="Search cards" aria-label="Search cards"></label>
 <select id="f-label" aria-label="Filter by label"><option value="">All labels</option>{label_opts}</select>
 <select id="f-due" aria-label="Filter by due date"><option value="">Any due date</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="week">Due in 7 days</option><option value="none">No due date</option></select>
-<button type="button" id="f-clear">Clear</button><span id="f-count" class="muted" aria-live="polite"></span></div>
-<p class="intro">Type a sentence like &#39;call John tomorrow at 5 PM&#39; in any + Add a card box. Dates like 12/11 mean 12 November.</p>
-{cycle_bar}{proposals}{welcome}
+<button type="button" id="f-clear" class="ghost">Clear</button><span id="f-count" class="muted" aria-live="polite"></span></div>
 <div id="nomatch" class="nomatch" hidden><b>No cards match.</b> <button type="button" id="nm-clear">Clear</button></div>
 <div class="board" id="board" data-lists="{lj}">{cols}</div>"##,
         lj = esc(&lists_json),
+        bn = esc(board),
+        search = icon("search"),
         cycle_bar = cycle_bar,
     );
     page(board, "Board", "/", &body)
@@ -336,18 +406,35 @@ pub fn change_lines(c: &Change, now: NaiveDateTime) -> (String, Vec<String>) {
     }
 }
 
+/// The tag on a waiting change: its kind in two words, and whether it removes cards.
+fn change_kind(c: &Change) -> (&'static str, bool) {
+    match c {
+        Change::Plan { .. } => ("Time blocks", false),
+        Change::Move { .. } => ("Reschedule", false),
+        Change::MoveCards { .. } => ("Bulk move", false),
+        Change::ArchiveList { .. } => ("Archive", false),
+        Change::Delete { .. } => ("Deletes cards", true),
+        Change::EditFuture { .. } | Change::EditSeries { .. } => ("Repeat change", false),
+    }
+}
+
 pub fn plan_page(board: &str, pending: &[(i64, Change)], undo: &[UndoRow], now: NaiveDateTime) -> String {
     let props = if pending.is_empty() {
-        "<p class=\"muted\">No suggestions waiting. Press a button above to get one.</p>".to_string()
+        "<p class=\"empty-note\">No suggestions waiting. Press <b>Plan my day</b> above to get one.</p>".to_string()
     } else {
         pending
             .iter()
             .map(|(id, c)| {
                 let (name, lines) = change_lines(c, now);
+                let (kind, danger) = change_kind(c);
                 let li: String = lines.iter().map(|l| format!("<li>{}</li>", esc(l))).collect();
+                let n = lines.len();
+                let note = if danger { "This deletes cards. Read the list before you approve." } else { "Nothing changes until you press Approve." };
                 format!(
-                    "<article class=\"card prop\"><h3>{}</h3><ul>{li}</ul><div class=\"row\"><button type=\"button\" class=\"approve primary\" data-pid=\"{id}\">Approve</button><button type=\"button\" class=\"cancel\" data-pid=\"{id}\">Cancel</button></div></article>",
-                    esc(&name)
+                    "<article class=\"prop{dcls}\"><header class=\"prop-h\"><h3>{name}</h3><span class=\"badge{dcls}\">{kind}</span></header><p class=\"prop-n\">{n} change{s}</p><ul class=\"prop-lines\">{li}</ul><footer class=\"prop-f\"><span class=\"prop-note\">{note}</span><div class=\"row\"><button type=\"button\" class=\"cancel ghost\" data-pid=\"{id}\">Cancel</button><button type=\"button\" class=\"approve primary{dcls}\" data-pid=\"{id}\">Approve</button></div></footer></article>",
+                    name = esc(&name),
+                    dcls = if danger { " danger" } else { "" },
+                    s = if n == 1 { "" } else { "s" },
                 )
             })
             .collect()
@@ -361,22 +448,29 @@ pub fn plan_page(board: &str, pending: &[(i64, Change)], undo: &[UndoRow], now: 
                 if u.undone {
                     format!("<li><s>{}</s> <span class=\"muted\">undone</span></li>", esc(&u.desc))
                 } else {
-                    format!("<li>{} <button type=\"button\" class=\"undo\" data-uid=\"{}\">Undo</button></li>", esc(&u.desc), u.id)
+                    format!("<li><span>{}</span> <button type=\"button\" class=\"undo ghost\" data-uid=\"{}\">Undo</button></li>", esc(&u.desc), u.id)
                 }
             })
             .collect();
         format!("<ul class=\"log\">{li}</ul>")
     };
+    let eyebrow = if pending.is_empty() { "Suggestions only &middot; nothing changes until you approve" } else { "Approval required &middot; no cards changed yet" };
     let body = format!(
-        r#"<p><a class="btn" href="/">Back to board</a></p>
-<h1>Daily planner</h1>
-<p class="lead">The planner only makes suggestions. <b>Everything under "Waiting for your approval" is waiting for you. Nothing changes until you press Approve.</b></p>
-<section class="card"><div class="row"><button id="plan-day" type="button" class="primary">Plan my day</button><button id="plan-missed" type="button">Reschedule missed tasks</button></div>
-<p class="muted">How it chooses: higher priority and nearer deadlines go first. Each task gets the earliest free gap between 9:00 AM and 6:00 PM in the next 7 days. It never lands on top of a fixed event.</p></section>
-<h2>Waiting for your approval</h2>{props}
-<h2>Recent changes</h2><section class="card">{log}</section>"#
+        r#"<p><a class="backlink" href="/">{left}Back to board</a></p>
+<section class="plan-hero"><div class="ph-text"><span class="eyebrow">{shield}{eyebrow}</span>
+<h1>Plan my day</h1>
+<p class="lead">The planner only makes suggestions. <b>Everything under "Waiting for your approval" is waiting for you. Nothing changes until you press Approve.</b></p></div>
+<div class="ph-acts"><button id="plan-missed" type="button">Reschedule missed tasks</button><button id="plan-day" type="button" class="primary">{sparkle}Plan my day</button></div>
+<p class="ph-how">How it chooses: higher priority and nearer deadlines go first. Each task gets the earliest free gap between 9:00 AM and 6:00 PM in the next 7 days. It never lands on top of a fixed event.</p></section>
+<div class="sec-h"><h2>Waiting for your approval</h2><span class="count">{n}</span></div>
+<div class="props">{props}</div>
+<h2 class="sec-gap">Recent changes</h2><section class="panelbox">{log}</section>"#,
+        left = icon("left"),
+        shield = icon("shield"),
+        sparkle = icon("sparkle"),
+        n = pending.len(),
     );
-    page(board, "Planner", "/plan", &body)
+    page(board, "Plan my day", "/plan", &body)
 }
 
 /// Plain-words observations from the numbers. Pure, so it can be tested.
@@ -443,40 +537,57 @@ pub fn summary_page_with(board: &str, items: &[Item], comps_today: &[Completion]
         busiest,
         today,
     );
-    let names = |v: &[&Item]| -> String {
+    let names = |v: &[&Item], ic: &str| -> String {
         if v.is_empty() {
-            "<li class=\"muted\">None</li>".into()
+            "<li class=\"none\">None</li>".into()
         } else {
-            v.iter().map(|i| format!("<li>{} <span class=\"muted\">{}</span></li>", esc(&i.title), esc(&when_label(i, now)))).collect()
+            v.iter().map(|i| format!("<li><span class=\"r-t\">{}{}</span><span class=\"r-w\">{}</span></li>", icon(ic), esc(&i.title), esc(&when_label(i, now)))).collect()
         }
     };
     let done_list: String = if comps_today.is_empty() {
-        "<li class=\"muted\">None yet</li>".into()
+        "<li class=\"none\">None yet</li>".into()
     } else {
-        comps_today.iter().map(|c| format!("<li>{}</li>", esc(&c.title))).collect()
+        comps_today.iter().map(|c| format!("<li><span class=\"r-t\">{}{}</span></li>", icon("done"), esc(&c.title))).collect()
     };
     let insight_li: String = ins.iter().map(|s| format!("<li>{}</li>", esc(s))).collect();
+    let plural = |n: usize| if n == 1 { "1 card".to_string() } else { format!("{n} cards") };
     let body = format!(
-        r#"<h1>Summary</h1>
-<section class="card pulse"><h2>Weekly Pulse</h2><ul>{pulse_li}</ul></section>
-<section class="card"><h2>Insights</h2><ul>{insight_li}</ul></section>
-<section class="card"><h2>Daily summary</h2>
-<div class="stats"><div><b>{}</b><span>Done today</span></div><div><b>{}</b><span>Still due today</span></div><div class="{}"><b>{}</b><span>Overdue</span></div></div>
-<h3>Done today</h3><ul>{done_list}</ul><h3>Still due today</h3><ul>{}</ul><h3>Overdue</h3><ul>{}</ul></section>
-<section class="card"><h2>Weekly summary</h2>
-<div class="stats"><div><b>{}</b><span>Done in 7 days</span></div><div><b>{}</b><span>Coming up in 7 days</span></div></div>
-<h3>Coming up</h3><ul>{}</ul></section>
-<section class="card"><h2>About reminders</h2><p class="muted">Reminders pop up while this app is open in a browser tab. Reminders that came due while it was closed show in a yellow bar when you return. They do not appear if the app or the browser is closed.</p>
-<button id="notify" type="button">Turn on pop-up reminders</button></section>"#,
-        comps_today.len(),
-        due_today.len(),
-        if overdue.is_empty() { "" } else { "warn" },
-        overdue.len(),
-        names(&due_today),
-        names(&overdue),
-        comps_week.len(),
-        upcoming.len(),
-        names(&upcoming)
+        r#"<div class="pagehead"><div><h1>Daily summary</h1><p class="sub">{date}. What you finished, what is still open, and what is coming up.</p></div></div>
+<section class="metrics" aria-label="Today in numbers">
+<div class="metric"><span class="m-l">Done today</span><b class="m-v good">{dt}</b><span class="m-s">{dw} in the last 7 days</span></div>
+<div class="metric"><span class="m-l">Still due today</span><b class="m-v">{du}</b><span class="m-s">{du_s}</span></div>
+<div class="metric{ow}"><span class="m-l">Overdue</span><b class="m-v">{od}</b><span class="m-s">{od_s}</span></div>
+<div class="metric"><span class="m-l">Coming up</span><b class="m-v">{up}</b><span class="m-s">in the next 7 days</span></div>
+</section>
+<div class="split"><div class="col-main">
+<section class="panelbox"><div class="sec-h"><h2>Done today</h2><span class="tag good">{dt_c}</span></div><ul class="rows done-rows">{done_list}</ul></section>
+<section class="panelbox"><div class="sec-h"><h2>Still due today</h2><span class="tag">{du_c}</span></div><ul class="rows">{due_rows}</ul></section>
+<section class="panelbox"><div class="sec-h"><h2>Overdue</h2><span class="tag{ow}">{od_c}</span></div><ul class="rows">{od_rows}</ul></section>
+</div><div class="col-side">
+<section class="panelbox"><div class="sec-h"><h2>Coming up</h2><span class="tag">{up_c}</span></div><ul class="rows">{up_rows}</ul></section>
+<section class="panelbox pulse"><h2>Weekly Pulse</h2><ul>{pulse_li}</ul></section>
+<section class="panelbox note"><h2>{sparkle}Insights</h2><ul>{insight_li}</ul><span class="mono">Worked out from your cards by simple rules</span></section>
+<section class="panelbox"><h2>About reminders</h2><p class="muted">Reminders pop up while this app is open in a browser tab. Reminders that came due while it was closed show in a bar at the top when you return. They do not appear if the app or the browser is closed.</p>
+<button id="notify" type="button">{bell}Turn on pop-up reminders</button></section>
+</div></div>"#,
+        date = today.format("%A %-d %B"),
+        dt = comps_today.len(),
+        dw = comps_week.len(),
+        du = due_today.len(),
+        du_s = if due_today.is_empty() { "Nothing left for today" } else { "Open cards with today's date" },
+        ow = if overdue.is_empty() { "" } else { " warn" },
+        od = overdue.len(),
+        od_s = if overdue.is_empty() { "Nothing is overdue" } else { "Start with the oldest" },
+        up = upcoming.len(),
+        dt_c = plural(comps_today.len()),
+        du_c = plural(due_today.len()),
+        od_c = plural(overdue.len()),
+        up_c = plural(upcoming.len()),
+        due_rows = names(&due_today, "clock"),
+        od_rows = names(&overdue, "clock"),
+        up_rows = names(&upcoming, "calendar"),
+        sparkle = icon("sparkle"),
+        bell = icon("bell"),
     );
     page(board, "Summary", "/summary", &body)
 }
@@ -570,8 +681,9 @@ mod tests {
         let h = card_html(&c, now());
         assert!(h.contains("chip due overdue"), "{h}");
         assert!(h.contains("1/2"));
-        assert!(h.contains("&#8635;"));
-        assert!(h.contains("&#128276;"));
+        assert!(h.contains("aria-label=\"Repeats: every day\""));
+        assert!(h.contains("aria-label=\"Has a reminder\""));
+        assert!(h.contains("<svg class=\"ic\""), "icons are inline, no icon font");
         assert!(h.contains("data-due=\"overdue\""));
         c.at = Some(to_utc(now()));
         assert!(card_html(&c, now()).contains("chip due today"));

@@ -345,14 +345,18 @@ pub fn calendar_page(board: &str, items: &[Item], view: &str, date: NaiveDate, n
         format!("<p class=\"muted\">Drag one onto the calendar to plan it.</p><div class=\"un-list\">{rows}</div>{extra}")
     };
     let body = format!(
-        "<h1 class=\"sr\">Calendar</h1><div class=\"calwrap\"><aside class=\"calside\" aria-label=\"Calendar sidebar\">{mini}<h2 class=\"un-h\">Cards without a date</h2>{un}</aside>
-<section class=\"calmain\"><div class=\"caltop\"><div class=\"row\"><a class=\"btn\" href=\"{today_l}\">Today</a><a class=\"btn arrow\" href=\"{prev}\" aria-label=\"Previous\">&#8249;</a><a class=\"btn arrow\" href=\"{next}\" aria-label=\"Next\">&#8250;</a><h2 class=\"caltitle\" aria-live=\"polite\">{title}</h2></div>
-<nav class=\"seg\" aria-label=\"Calendar view\">{seg}</nav></div>{main}</section></div>",
+        "<h1 class=\"sr\">Calendar</h1><div class=\"calwrap\">
+<section class=\"calmain\"><div class=\"caltop\"><div class=\"calnav\"><h2 class=\"caltitle\" aria-live=\"polite\">{title}</h2><div class=\"row\"><a class=\"btn iconbtn arrow\" href=\"{prev}\" aria-label=\"Previous\">{left}</a><a class=\"btn\" href=\"{today_l}\">Today</a><a class=\"btn iconbtn arrow\" href=\"{next}\" aria-label=\"Next\">{right}</a></div></div>
+<nav class=\"seg\" aria-label=\"Calendar view\">{seg}</nav></div>{main}</section>
+<aside class=\"calside\" aria-label=\"Calendar sidebar\"><section class=\"unbox\"><div class=\"sec-h\"><h2 class=\"un-h\">Unscheduled</h2><span class=\"count\">{nl}</span></div>{un}</section>{mini}</aside></div>",
         mini = mini_month(view, date, today, &dated),
         today_l = link(view, today),
         prev = link(view, step(view, date, -1)),
         next = link(view, step(view, date, 1)),
         title = esc(&title_for(view, date)),
+        left = crate::view::icon("left"),
+        right = crate::view::icon("right"),
+        nl = loose.len(),
     );
     page(board, "Calendar", "/calendar", &body)
 }

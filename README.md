@@ -10,8 +10,9 @@ Built in Rust for the Devpost hackathon "Build Your First AI App". Everything ru
 
 - A board with lists (Inbox, To do, Doing, Done) and cards. Drag cards between lists.
 - A calendar with Month, Week, Day and Agenda views. Drag a card onto an hour.
-- Type a sentence like `Remind me to call John tomorrow at 5 PM`. The app shows the title, due date, priority, reminder and repeat as chips. You check them, then press Add card.
+- Type a sentence in **Quick add**, like `Remind me to call John tomorrow at 5 PM`, and press Read it. The app shows the title, due date, priority, reminder and repeat as chips. You check them, then press Add card.
 - `Ctrl+K` opens a command menu. It can also add a card from a sentence.
+- **Plan my day** suggests time blocks for your open cards. Nothing changes until you approve.
 - Reminders, repeating cards, dark mode, a daily summary and a phone layout.
 
 ## How the AI works
@@ -39,7 +40,7 @@ Safety rules:
 |---|---|
 | ![Dark board](docs/screenshots/02-board-dark.png) | ![Week](docs/screenshots/03-calendar-week.png) |
 | ![Month](docs/screenshots/04-calendar-month.png) | ![Command menu](docs/screenshots/06-command-menu-ai.png) |
-| ![Approval](docs/screenshots/08-approval-dialog.png) | ![Phone](docs/screenshots/05-phone-agenda.png) |
+| ![Plan my day approval](docs/screenshots/08-plan-my-day-approval.png) | ![Phone](docs/screenshots/05-phone-agenda.png) |
 
 ## Quick start
 
@@ -81,7 +82,7 @@ Rust, Axum (web server), SQLite (through `rusqlite`, stored in `data/`), plain H
 
 - A 0.8B model is weak on dates and times. That is why the rules decide them.
 - Only tested in Microsoft Edge on Windows. Other browsers should work but are untested.
-- Drag and drop does not work by touch. On phones, use the **Move to...** button.
+- Drag and drop does not work by touch. On phones, use the move button (two arrows) at the bottom right of each card.
 - Reminders pop up only while the app is open in a browser tab.
 - The first sentence after the model has been idle waits while it loads (about 4 seconds on the test PC).
 - AI labels can be silly (for example "People" on a dentist visit).

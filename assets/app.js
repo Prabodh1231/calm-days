@@ -123,8 +123,16 @@
   });
 
   // ---- theme ----
+  // The two icons are fixed strings written here, not user text, so innerHTML is safe for them.
+  var SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">';
+  var MOON = SVG + '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/></svg>';
+  var SUN = SVG + '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>';
   var themeBtn = $('#theme');
-  function paintTheme() { themeBtn.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; }
+  function paintTheme() {
+    var dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.innerHTML = dark ? SUN : MOON;
+    themeBtn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  }
   themeBtn.addEventListener('click', function () {
     var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
@@ -133,10 +141,10 @@
   });
   paintTheme();
 
-  // ---- board name ----
-  $('#board-name').addEventListener('change', function (e) {
-    api('/api/board/rename', { name: e.target.value }).then(function (r) { toast(r.message); document.title = document.title.replace(/ - .*$/, ' - ' + e.target.value); }).catch(fail);
-  });
+  // ---- board name (an input on the board page; renamed in the delegated change handler below) ----
+  function renameBoard(v) {
+    api('/api/board/rename', { name: v }).then(function (r) { toast(r.message); document.title = document.title.replace(/ - .*$/, ' - ' + v); }).catch(fail);
+  }
 
   // ---- helpers about lists ----
   function lists() {
@@ -234,20 +242,28 @@
   function saveCard(form) {
     var p = form._parsed;
     if (!p) { return; }
+    // Quick add carries its list on the form; a list's own adder takes it from its "+ Add a card" button.
+    var quick = form.classList.contains('qa');
+    var src = quick ? form : $('.add-open', form.parentNode);
+    var lid = src && src.dataset.list ? parseInt(src.dataset.list, 10) : NaN;
     api('/api/tasks', {
       title: p.title, date: p.date, time: p.time, priority: p.priority, reminder_min: p.reminder_min,
       repeat: p.repeat || null, until: p.until, dur_min: p.dur_min, kind: p.kind, labels: p.labels || [],
-      list_id: parseInt($('.add-open', form.parentNode).dataset.list, 10)
+      list_id: isNaN(lid) ? undefined : lid
     }).then(function (r) {
       return refresh('Card added.', r.undo).then(function () {
         var c = $('.bcard[data-id="' + r.id + '"]');
         if (c) { c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); c.classList.add('flash'); setTimeout(function () { c.classList.remove('flash'); }, 2200); }
+        var qi = quick && $('.qa .add-text');
+        if (qi) { qi.focus({ preventScroll: true }); }
       });
     }).catch(fail);
   }
   function closeAdder(form) {
-    form.hidden = true; form._parsed = null;
+    form._parsed = null;
     $('.prev', form).textContent = ''; $('.add-text', form).value = ''; $('.add-save', form).hidden = true;
+    if (form.classList.contains('qa')) { $('.add-text', form).focus(); return; }
+    form.hidden = true;
     $('.add-open', form.parentNode).hidden = false;
   }
 
@@ -481,6 +497,7 @@
       } else if (c.contains('add-read')) { readCard(b.closest('.add-form'));
       } else if (c.contains('add-save')) { saveCard(b.closest('.add-form'));
       } else if (c.contains('add-cancel')) { closeAdder(b.closest('.add-form'));
+      } else if (c.contains('ai-open')) { $('#ai-btn').click();
       } else if (b.id === 'addlist-open') { b.hidden = true; $('#addlist-form').hidden = false; $('#addlist-name').focus();
       } else if (b.id === 'addlist-cancel') { $('#addlist-form').hidden = true; $('#addlist-open').hidden = false;
       } else if (c.contains('l-left') || c.contains('l-right')) {
@@ -515,7 +532,7 @@
       } else if (b.id === 'notify') {
         if (!('Notification' in window)) { toast('This browser cannot show pop-ups.'); return; }
         Notification.requestPermission().then(function (p) {
-          toast(p === 'granted' ? 'Pop-up reminders are on while this page is open.' : 'Pop-ups are off. Reminders still show in the yellow bar.');
+          toast(p === 'granted' ? 'Pop-up reminders are on while this page is open.' : 'Pop-ups are off. Reminders still show in the bar at the top.');
         });
       }
       return;
@@ -533,7 +550,13 @@
       var form = t.closest('.add-form');
       if (form._parsed && form._text === t.value) { saveCard(form); } else { readCard(form); }
     }
-    if (e.key === 'Escape' && t.classList && t.classList.contains('add-text')) { closeAdder(t.closest('.add-form')); }
+    if (e.key === 'Escape' && t.classList && t.classList.contains('add-text')) {
+      // Quick add keeps what you typed; Escape only leaves the box. A list's adder closes.
+      if (t.closest('.qa')) { t.blur(); } else { closeAdder(t.closest('.add-form')); }
+    }
+  });
+  document.addEventListener('focusin', function (e) {
+    if (e.target.classList && e.target.classList.contains('add-text')) { warmAi(); }
   });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'q') { applyFilter(); }
@@ -542,6 +565,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'f-label' || t.id === 'f-due') { applyFilter(); }
+    if (t.id === 'board-name') { renameBoard(t.value); }
     if (t.classList.contains('lname')) {
       api('/api/lists/' + t.dataset.id + '/rename', { name: t.value }).then(handle).catch(function (er) { fail(er); refresh(); });
     }
