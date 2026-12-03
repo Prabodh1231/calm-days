@@ -22,7 +22,7 @@ The AI never changes cards by itself. Big changes (moving 3 or more cards, archi
 - The model answers in a fixed JSON schema through Ollama.
 - Rust checks every field the model returns. A bad date, repeat or reminder is dropped, and the rule reader's value is used instead.
 - Plan my day is a small scoring planner in Rust (priority plus deadline pressure), not the model. Its output is saved as a proposal and changes nothing until you approve it.
-- 112 automated tests, none of which need the model.
+- 113 automated tests, none of which need the model.
 - The app only talks to 127.0.0.1, so nothing leaves the PC.
 
 ## Challenges

@@ -956,6 +956,12 @@ pub fn parse(text: &str, now: NaiveDateTime) -> Parsed {
             }
         }
     }
+    // "of" left between two removed parts, as in "on the 1st of every month"
+    for k in 1..p.t.len().saturating_sub(1) {
+        if p.free(k) && p.t[k].low == "of" && p.t[k - 1].used && p.t[k + 1].used {
+            p.t[k].used = true;
+        }
+    }
     let mut words: Vec<(String, bool)> = p.t.iter().filter(|k| !k.used).map(|k| (k.orig.clone(), k.prot)).collect();
     let low = |w: &(String, bool)| if w.1 { String::new() } else { norm(&w.0) };
     // leading filler: "remind me to", "i need to", "don't forget to", "please"
@@ -1224,6 +1230,18 @@ mod tests {
         assert_eq!(p("buy 5 apples").time, None);
         assert_eq!(p("Dentist appointment tomorrow at 4 pm").is_event, true);
         assert_eq!(p("call John").is_event, false);
+    }
+
+    #[test]
+    fn of_between_date_and_repeat_is_dropped() {
+        let r = p("Pay rent on the 1st of every month");
+        assert_eq!(r.title, "Pay rent");
+        assert_eq!(r.repeat, Some(Repeat::Monthly(1)));
+        assert_eq!(r.date, Some(d(2026, 12, 1)));
+        assert_eq!(p("water the plants on the 5th of each month").title, "Water the plants");
+        // "of" inside the title stays
+        assert_eq!(p("buy a bag of rice tomorrow").title, "Buy a bag of rice");
+        assert_eq!(p("read a chapter of the book on friday").title, "Read a chapter of the book");
     }
 
     #[test]
